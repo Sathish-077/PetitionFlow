@@ -30,13 +30,17 @@ export function Documents({ petition, role }) {
     if (subject === null) return
     call('/documents/' + d.id, { method: 'PATCH', body: JSON.stringify({ applicantName, subject }) }).then(load).catch(fail)
   }
+  const remove = d => {
+    if (confirm('Delete ' + d.filename + '?')) call('/documents/' + d.id, { method: 'DELETE' }).then(load).catch(fail)
+  }
+  const canDelete = role === 'ADMIN' || (role === 'CITIZEN' && petition.status === 'RECEIVED')
   return <div>
     <button onClick={load}>Show documents</button>
     <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={upload} />
     {role === 'ADMIN' && <button onClick={() => call(base + '/duplicates').then(r => r.json()).then(setMatches).catch(fail)}>Check duplicates</button>}
     {docs && !docs.length && <p>No documents yet.</p>}
     {docs?.map(d => <div key={d.id}>
-      <p><button onClick={() => download(d)}>Download</button> {d.filename} <button onClick={() => correct(d)}>Correct details</button></p>
+      <p><button onClick={() => download(d)}>Download</button> {d.filename} <button onClick={() => correct(d)}>Correct details</button>{canDelete && <button onClick={() => remove(d)}>Delete</button>}</p>
       {d.category && <p>AI suggestion: {d.category} ({Math.round(d.confidence * 100)}%). Please verify.</p>}
       {d.applicantName && <p>Name: {d.applicantName}</p>}
       {d.subject && <p>Subject: {d.subject}</p>}

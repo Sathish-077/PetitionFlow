@@ -15,6 +15,10 @@ export function PetitionTools({ api, petition, role, reload }) {
     }}>Request reassignment</button>}
     {role === 'ADMIN' && <label> Deadline <input type="date" value={petition.deadline}
       onChange={e => e.target.value && api(base + '/deadline', { deadline: e.target.value }, 'PATCH').then(reload).catch(fail)} /></label>}
+    {(role === 'ADMIN' || (role === 'CITIZEN' && petition.status === 'RECEIVED')) && <button style={{ background: '#a3263a' }} onClick={() => {
+      if (confirm('Delete this petition with its documents and history? This cannot be undone.'))
+        api(base, undefined, 'DELETE').then(reload).catch(fail)
+    }}>Delete petition</button>}
     {history?.map(h => <p key={h.id}>{new Date(h.at).toLocaleString()}: {t(h.newStatus)}, {h.remarks}</p>)}
   </div>
 }
