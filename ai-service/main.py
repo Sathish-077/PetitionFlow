@@ -1,6 +1,6 @@
 import io, re
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from PIL import Image
+from PIL import Image, ImageOps
 from pydantic import BaseModel
 from pypdf import PdfReader
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -33,6 +33,18 @@ def find(pattern, text):
     m = re.search(pattern, text, re.I | re.M)
     return m.group(1).strip() if m else ""
 
+def ocr(image):
+    text = pytesseract.image_to_string(image, lang="eng")
+    if len(text.split()) >= 5:
+        return text
+    # Photos with signboards: enlarge and search for scattered text
+    gray = ImageOps.grayscale(image)
+    if gray.width < 2000:
+        gray = gray.resize((gray.width * 2, gray.height * 2))
+    d = pytesseract.image_to_data(gray, lang="eng", config="--psm 11", output_type=pytesseract.Output.DICT)
+    words = [w for w, c in zip(d["text"], d["conf"]) if float(c) >= 70 and len(w) > 1 and w.isalpha()]
+    return " ".join(words)
+
 @app.post("/analyze")
 def analyze(file: UploadFile = File(...)):
     data = file.file.read()
@@ -40,7 +52,7 @@ def analyze(file: UploadFile = File(...)):
         if data.startswith(b"%PDF"):
             text = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages)
         else:
-            text = pytesseract.image_to_string(Image.open(io.BytesIO(data)), lang="eng")
+            text = ocr(Image.open(io.BytesIO(data)))
     except Exception:
         raise HTTPException(422, "Could not read this file")
     category, confidence = classify(text)
