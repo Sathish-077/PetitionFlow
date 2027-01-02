@@ -6,13 +6,17 @@ import { PetitionTools, Reports, AuditLog } from './more.jsx'
 import { t, LangButton, Notifications, Officers } from './extras.jsx'
 import { Documents, StatusChart } from './documents.jsx'
 
+let serverReady = false
+
 async function api(path, body, method = body ? 'POST' : 'GET') {
+  if (!serverReady) throw new Error('The server is still waking up (free hosting). Try again when the notice on the page disappears.')
   const token = sessionStorage.getItem('token')
   const res = await fetch('/api' + path, {
     method,
     headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
     body: body && JSON.stringify(body)
   })
+  if ([502, 503, 504].includes(res.status)) throw new Error('The server is still starting. Wait a minute and try again.')
   if (!res.ok) throw new Error(`Request failed (${res.status}). Check your input and try again.`)
   return res.json()
 }
@@ -102,10 +106,30 @@ function Dashboard({ role }) {
 function Root() {
   const [role, setRole] = useState(sessionStorage.getItem('role'))
   const [found, setFound] = useState(null)
+  const [ready, setReady] = useState(false)
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    if (ready) return
+    const tick = setInterval(() => setSeconds(s => s + 1), 1000)
+    return () => clearInterval(tick)
+  }, [ready])
+  useEffect(() => {
+    // Free hosting sleeps when idle: wake the server and wait until it answers
+    let timer
+    const wake = () => fetch('/api/public/track?trackingId=x&phone=1')
+      .then(r => { if (r.status >= 500) throw new Error(); serverReady = true; setReady(true) })
+      .catch(() => { timer = setTimeout(wake, 5000) })
+    wake()
+    return () => clearTimeout(timer)
+  }, [])
   const enter = d => { sessionStorage.setItem('token', d.token); sessionStorage.setItem('role', d.role); setRole(d.role) }
   return <>
     <header><b>PetitionFlow</b><span><LangButton /> {role && <button onClick={() => { sessionStorage.clear(); setRole(null) }}>{t('Log out')}</button>}</span></header>
-    {role ? <Dashboard role={role} /> : <main>
+    {role && ready ? <Dashboard role={role} /> : role ? <main><article role="status">⏳ Server is starting... {seconds} s</article></main> : <main>
+      {!ready && <article role="status" style={{ gridColumn: '1 / -1', borderLeft: '6px solid #f29b38' }}>
+        <strong>⏳ Server is starting... {seconds} s</strong>
+        <p>This can take 2 to 3 minutes on free hosting. Please log in after this message disappears.</p>
+      </article>}
       <div className="hero"><h1>{t('Submit and track your petition')}</h1><p>{t('Register, upload documents and follow every step with your tracking ID.')}</p></div>
       <Form title="Log in" action="Log in" fields={['email', 'password']} onSubmit={d => api('/auth/login', d).then(enter)} />
       <Form title="Register as a citizen" action="Create account" fields={['name', 'email', 'phone', 'password']} onSubmit={d => api('/auth/register', d).then(enter)} />
