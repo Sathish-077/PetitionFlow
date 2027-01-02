@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+import { ask } from './dialog.js'
 import { PetitionTools, Reports, AuditLog } from './more.jsx'
 import { t, LangButton, Notifications, Officers } from './extras.jsx'
 import { Documents, StatusChart } from './documents.jsx'
@@ -88,8 +89,8 @@ function Dashboard({ role }) {
               <option value="" disabled>Assign officer</option>
               {officers.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>}
-          {(next[role][p.status] || []).map(x => <button key={x} onClick={() => {
-            const remarks = prompt('Remarks')
+          {(next[role][p.status] || []).map(x => <button key={x} onClick={async () => {
+            const remarks = await ask('Remarks')
             if (remarks) run(api(`/petitions/${p.id}/status`, { status: x, remarks }, 'PATCH'))
           }}>{t(x)}</button>)}
         </article>)}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ask, sure } from './dialog.js'
 
 async function call(path, options = {}) {
   const res = await fetch('/api' + path, { ...options, headers: { ...(typeof options.body === 'string' && { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + sessionStorage.getItem('token') } })
@@ -23,15 +24,15 @@ export function Documents({ petition, role }) {
     a.href = URL.createObjectURL(b); a.download = d.filename; a.click()
     URL.revokeObjectURL(a.href)
   }).catch(fail)
-  const correct = d => {
-    const applicantName = prompt('Applicant name', d.applicantName || '')
+  const correct = async d => {
+    const applicantName = await ask('Applicant name', d.applicantName || '')
     if (applicantName === null) return
-    const subject = prompt('Subject', d.subject || '')
+    const subject = await ask('Subject', d.subject || '')
     if (subject === null) return
     call('/documents/' + d.id, { method: 'PATCH', body: JSON.stringify({ applicantName, subject }) }).then(load).catch(fail)
   }
-  const remove = d => {
-    if (confirm('Delete ' + d.filename + '?')) call('/documents/' + d.id, { method: 'DELETE' }).then(load).catch(fail)
+  const remove = async d => {
+    if (await sure('Delete ' + d.filename + '?')) call('/documents/' + d.id, { method: 'DELETE' }).then(load).catch(fail)
   }
   const canDelete = role === 'ADMIN' || (role === 'CITIZEN' && petition.status === 'RECEIVED')
   return <div>

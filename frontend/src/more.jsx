@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { t } from './extras.jsx'
+import { ask, sure } from './dialog.js'
 
 const fail = e => alert(e.message)
 
@@ -9,14 +10,14 @@ export function PetitionTools({ api, petition, role, reload }) {
   return <div>
     <button onClick={() => history ? setHistory(null) : api(base + '/history').then(setHistory).catch(fail)}>
       {history ? 'Hide history' : 'Show history'}</button>
-    {role === 'OFFICER' && <button onClick={() => {
-      const reason = prompt('Reason for reassignment')
+    {role === 'OFFICER' && <button onClick={async () => {
+      const reason = await ask('Reason for reassignment')
       if (reason) api(base + '/reassign-request', { reason }).then(() => alert('Request sent to admin')).catch(fail)
     }}>Request reassignment</button>}
     {role === 'ADMIN' && <label> Deadline <input type="date" value={petition.deadline}
       onChange={e => e.target.value && api(base + '/deadline', { deadline: e.target.value }, 'PATCH').then(reload).catch(fail)} /></label>}
-    {(role === 'ADMIN' || (role === 'CITIZEN' && petition.status === 'RECEIVED')) && <button style={{ background: '#a3263a' }} onClick={() => {
-      if (confirm('Delete this petition with its documents and history? This cannot be undone.'))
+    {(role === 'ADMIN' || (role === 'CITIZEN' && petition.status === 'RECEIVED')) && <button style={{ background: '#a3263a' }} onClick={async () => {
+      if (await sure('Delete this petition with its documents and history? This cannot be undone.'))
         api(base, undefined, 'DELETE').then(reload).catch(fail)
     }}>Delete petition</button>}
     {history?.map(h => <p key={h.id}>{new Date(h.at).toLocaleString()}: {t(h.newStatus)}, {h.remarks}</p>)}
